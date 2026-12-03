@@ -78,7 +78,7 @@ jobs:
             macOS)
               asset="release/Void-Writer-$version-macos-universal.zip"
               app='src-tauri/target/universal-apple-darwin/release/bundle/macos/Void Writer.app'
-              lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/void-writer"
+              lipo "$app/Contents/MacOS/void-writer" -verify_arch arm64 x86_64
               codesign --verify --strict "$app"
               ditto -c -k --keepParent "$app" "$asset"
               ;;
