@@ -39,3 +39,4 @@ jobs:
       - run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: pnpm tauri build --debug --no-bundle -- --locked
+        shell: bash
