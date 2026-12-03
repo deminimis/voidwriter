@@ -1,0 +1,28 @@
+[[permission]]
+identifier = "allow-editor"
+description = "Read and update the local library and request native file dialogs."
+commands.allow = [
+  "workspace",
+  "open_document",
+  "new_document",
+  "duplicate_document",
+  "save_document",
+  "rename_document",
+  "star_document",
+  "archive_document",
+  "save_preferences",
+  "list_projects",
+  "create_project",
+  "rename_project",
+  "move_chapter",
+  "reorder_chapter",
+  "search_manuscript",
+  "list_snapshots",
+  "read_snapshot",
+  "make_snapshot",
+  "restore_snapshot",
+  "import_document",
+  "export_document",
+  "import_project",
+  "export_project",
+]

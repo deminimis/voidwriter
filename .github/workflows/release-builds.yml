@@ -1,0 +1,91 @@
+name: Release builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            runner: windows-2022
+          - platform: Linux x64
+            runner: ubuntu-22.04
+          - platform: macOS universal
+            runner: macos-15
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file libwebkit2gtk-4.1-dev libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.93.1 --profile minimal
+          rustup default 1.93.1
+      - name: Install macOS targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Install pnpm
+        run: npm install --global pnpm@10.33.2
+      - run: pnpm install --frozen-lockfile
+      - name: Build portable Windows executable
+        if: runner.os == 'Windows'
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle -- --locked
+      - name: Build Linux AppImage
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: pnpm tauri build --bundles appimage -- --locked
+      - name: Build universal macOS app
+        if: runner.os == 'macOS'
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: pnpm tauri build --target universal-apple-darwin --bundles app -- --locked
+      - name: Stage release file
+        id: asset
+        run: |
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          mkdir -p release
+          case "$RUNNER_OS" in
+            Windows)
+              asset="release/Void-Writer-$version-windows-x64.exe"
+              cp src-tauri/target/x86_64-pc-windows-msvc/release/void-writer.exe "$asset"
+              ;;
+            Linux)
+              asset="release/Void-Writer-$version-linux-x64.AppImage"
+              images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+              test "${#images[@]}" -eq 1
+              cp "${images[0]}" "$asset"
+              ;;
+            macOS)
+              asset="release/Void-Writer-$version-macos-universal.zip"
+              app='src-tauri/target/universal-apple-darwin/release/bundle/macos/Void Writer.app'
+              lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/void-writer"
+              codesign --verify --strict "$app"
+              ditto -c -k --keepParent "$app" "$asset"
+              ;;
+          esac
+          printf 'path=%s\n' "$asset" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.asset.outputs.path }}
+          archive: false
+          if-no-files-found: error
